@@ -1,0 +1,971 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<title>WaveMeet — Secure Video Collaboration</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@600;700;800&family=DM+Sans:wght@400;500;600&display=swap" rel="stylesheet"/>
+<style>
+:root{
+  --bg:#f5f6fa;--s1:#ffffff;--s2:#f0f2f8;--s3:#e8eaf2;--s4:#dde0ef;
+  --acc:#6c63ff;--grn:#00c87a;--red:#ff4757;--yel:#ffa502;--pnk:#ff6b9d;--cyn:#00b8c8;
+  --t1:#1a1a2e;--t2:#5a5a8a;--t3:#9898b8;--bdr:#e2e4f0;--bdr2:#d0d3e8;
+  --ff:'Syne',sans-serif;--fb:'DM Sans',sans-serif;
+  --sh:0 2px 16px rgba(108,99,255,.08);--sha:0 8px 40px rgba(108,99,255,.15);
+}
+*{box-sizing:border-box;margin:0;padding:0;}
+html,body{height:100%;font-family:var(--fb);background:var(--bg);color:var(--t1);overflow:hidden;}
+button{cursor:pointer;font-family:var(--fb);}
+input,textarea{font-family:var(--fb);}
+::-webkit-scrollbar{width:4px;}
+::-webkit-scrollbar-thumb{background:var(--bdr2);border-radius:4px;}
+
+/* PAGES */
+.pg{display:none;width:100%;height:100vh;}
+.pg.on{display:flex;}
+
+/* TOAST */
+#toast{position:fixed;top:20px;left:50%;transform:translateX(-50%) translateY(-70px);
+  background:var(--t1);color:#fff;padding:10px 22px;border-radius:40px;
+  font-size:13px;font-weight:600;z-index:9999;
+  box-shadow:0 8px 30px rgba(0,0,0,.2);transition:transform .3s cubic-bezier(.34,1.56,.64,1);
+  pointer-events:none;white-space:nowrap;}
+#toast.on{transform:translateX(-50%) translateY(0);}
+
+/* ══ AUTH ══ */
+#pg-auth{align-items:center;justify-content:center;background:linear-gradient(135deg,#f0f2ff 0%,#fdf0ff 50%,#f0fff8 100%);flex-direction:column;overflow:auto;}
+.auth-wrap{width:100%;max-width:960px;padding:30px 20px;display:grid;grid-template-columns:1fr 1fr;gap:48px;align-items:center;}
+.auth-left h1{font-family:var(--ff);font-size:48px;font-weight:800;line-height:1.1;margin-bottom:14px;
+  background:linear-gradient(135deg,var(--acc),var(--cyn));-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;}
+.auth-left p{font-size:16px;color:var(--t2);line-height:1.7;margin-bottom:28px;}
+.auth-features{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+.af{display:flex;align-items:center;gap:9px;padding:12px 14px;background:var(--s1);
+  border-radius:12px;border:1px solid var(--bdr);font-size:13px;color:var(--t2);font-weight:500;
+  box-shadow:var(--sh);}
+.af-icon{font-size:20px;}
+.auth-card{background:var(--s1);border:1px solid var(--bdr);border-radius:24px;padding:36px;box-shadow:var(--sha);}
+.auth-tabs{display:flex;background:var(--s2);border-radius:12px;padding:4px;margin-bottom:24px;}
+.auth-tab{flex:1;padding:10px;text-align:center;font-size:14px;font-weight:600;color:var(--t2);
+  border:none;background:none;border-radius:10px;transition:all .2s;cursor:pointer;}
+.auth-tab.on{background:var(--s1);color:var(--acc);box-shadow:var(--sh);}
+.auth-logo{font-family:var(--ff);font-size:24px;font-weight:800;margin-bottom:6px;
+  background:linear-gradient(135deg,var(--acc),var(--cyn));-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;}
+.fld{margin-bottom:16px;}
+.fld label{display:block;font-size:12px;font-weight:700;letter-spacing:.6px;text-transform:uppercase;color:var(--t3);margin-bottom:7px;}
+.fld input{width:100%;padding:13px 16px;background:var(--s2);border:1.5px solid var(--bdr);
+  border-radius:12px;font-size:14px;color:var(--t1);outline:none;transition:border .2s;}
+.fld input:focus{border-color:var(--acc);background:var(--s1);box-shadow:0 0 0 3px rgba(108,99,255,.1);}
+.abtn{width:100%;padding:14px;background:linear-gradient(135deg,var(--acc),var(--cyn));
+  border:none;border-radius:14px;font-size:15px;font-weight:700;color:#fff;transition:all .2s;}
+.abtn:hover{transform:translateY(-2px);box-shadow:0 8px 24px rgba(108,99,255,.35);}
+.demo-hint{font-size:12px;color:var(--t3);text-align:center;margin-top:10px;}
+.auth-switch{text-align:center;margin-top:16px;font-size:13px;color:var(--t2);}
+.auth-switch a{color:var(--acc);font-weight:700;cursor:pointer;}
+
+/* ══ LOBBY ══ */
+#pg-lobby{flex-direction:row;align-items:stretch;}
+.lsb{width:70px;background:var(--s1);border-right:1px solid var(--bdr);
+  display:flex;flex-direction:column;align-items:center;padding:16px 0;gap:6px;}
+.lsb-logo{font-family:var(--ff);font-size:17px;font-weight:800;
+  background:linear-gradient(135deg,var(--acc),var(--cyn));
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;margin-bottom:10px;}
+.lsb-btn{width:46px;height:46px;border-radius:14px;border:none;background:var(--s2);
+  color:var(--t3);font-size:20px;transition:all .2s;display:flex;align-items:center;justify-content:center;}
+.lsb-btn:hover{background:var(--s3);color:var(--t2);}
+.lsb-btn.on{background:rgba(108,99,255,.12);color:var(--acc);}
+.lsb-div{width:38px;height:1px;background:var(--bdr);margin:4px 0;}
+.lsb-av{width:40px;height:40px;border-radius:50%;background:linear-gradient(135deg,var(--acc),var(--pnk));
+  display:flex;align-items:center;justify-content:center;font-weight:800;font-size:15px;color:#fff;
+  margin-top:auto;cursor:pointer;border:2px solid var(--bdr);}
+.lmain{flex:1;display:flex;flex-direction:column;overflow:hidden;}
+.lhd{padding:20px 28px;border-bottom:1px solid var(--bdr);display:flex;align-items:center;justify-content:space-between;background:var(--s1);}
+.lhd-title{font-family:var(--ff);font-size:20px;font-weight:700;}
+.lhd-sub{font-size:13px;color:var(--t3);}
+.lhd-right{display:flex;align-items:center;gap:10px;}
+.badge-live{display:inline-flex;align-items:center;gap:5px;padding:6px 14px;
+  background:rgba(255,71,87,.08);color:var(--red);border-radius:20px;font-size:12px;font-weight:700;border:1px solid rgba(255,71,87,.2);}
+.badge-live::before{content:'';width:6px;height:6px;background:var(--red);border-radius:50%;animation:pulse 1.2s infinite;}
+@keyframes pulse{0%,100%{opacity:1;}50%{opacity:.3;}}
+.lcontent{flex:1;overflow-y:auto;padding:24px 28px;display:flex;gap:22px;}
+/* new meet card */
+.new-meet-card{background:linear-gradient(135deg,var(--acc),var(--cyn));
+  border-radius:20px;padding:28px;min-width:300px;max-width:320px;
+  display:flex;flex-direction:column;gap:14px;position:relative;overflow:hidden;box-shadow:var(--sha);}
+.new-meet-card::before{content:'';position:absolute;top:-50px;right:-50px;width:180px;height:180px;
+  background:rgba(255,255,255,.1);border-radius:50%;pointer-events:none;}
+.nmc-title{font-family:var(--ff);font-size:20px;font-weight:700;color:#fff;}
+.nmc-sub{font-size:13px;color:rgba(255,255,255,.8);line-height:1.5;}
+.meet-input{width:100%;padding:12px 15px;background:rgba(255,255,255,.2);border:1.5px solid rgba(255,255,255,.3);
+  border-radius:12px;font-size:14px;color:#fff;outline:none;transition:border .2s;}
+.meet-input::placeholder{color:rgba(255,255,255,.55);}
+.meet-input:focus{border-color:rgba(255,255,255,.7);background:rgba(255,255,255,.25);}
+.mbtn{padding:12px 20px;border:none;border-radius:12px;font-size:14px;font-weight:700;transition:all .2s;cursor:pointer;width:100%;}
+.mbtn-white{background:#fff;color:var(--acc);}
+.mbtn-white:hover{transform:translateY(-1px);box-shadow:0 6px 20px rgba(0,0,0,.15);}
+.mbtn-outline{background:rgba(255,255,255,.15);border:1.5px solid rgba(255,255,255,.4);color:#fff;}
+.mbtn-outline:hover{background:rgba(255,255,255,.25);}
+.quick-actions{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+.qa-btn{padding:14px 10px;background:var(--s1);border:1px solid var(--bdr);border-radius:14px;
+  color:var(--t1);font-size:13px;font-weight:600;transition:all .2s;display:flex;flex-direction:column;align-items:center;gap:6px;}
+.qa-btn:hover{border-color:var(--acc);color:var(--acc);background:rgba(108,99,255,.05);}
+.qa-btn span{font-size:24px;}
+/* recent */
+.rmeet-list{flex:1;}
+.rmeet-title{font-size:12px;font-weight:700;color:var(--t3);margin-bottom:14px;letter-spacing:.6px;text-transform:uppercase;}
+.rmeet-item{display:flex;align-items:center;gap:14px;padding:14px 16px;
+  background:var(--s1);border:1px solid var(--bdr);border-radius:14px;margin-bottom:10px;
+  cursor:pointer;transition:all .2s;box-shadow:var(--sh);}
+.rmeet-item:hover{border-color:var(--acc);transform:translateX(3px);box-shadow:var(--sha);}
+.rmi-icon{width:44px;height:44px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:20px;flex-shrink:0;}
+.rmi-name{font-size:14px;font-weight:600;}
+.rmi-meta{font-size:12px;color:var(--t3);margin-top:2px;}
+.rmi-badge{padding:5px 12px;border-radius:20px;font-size:11px;font-weight:700;white-space:nowrap;}
+.badge-join{background:rgba(0,200,122,.1);color:var(--grn);border:1px solid rgba(0,200,122,.2);}
+.badge-end{background:var(--s2);color:var(--t3);}
+/* right */
+.lright{width:270px;flex-shrink:0;display:flex;flex-direction:column;gap:14px;overflow-y:auto;padding:24px 20px 24px 0;}
+.lrc{background:var(--s1);border:1px solid var(--bdr);border-radius:16px;padding:18px;box-shadow:var(--sh);}
+.lrc-title{font-size:12px;font-weight:700;color:var(--t3);letter-spacing:.6px;text-transform:uppercase;margin-bottom:12px;}
+.sched{padding:10px 12px;background:var(--s2);border-radius:10px;margin-bottom:8px;border-left:3px solid var(--acc);}
+.sched-time{font-size:11px;color:var(--acc);font-weight:700;margin-bottom:3px;}
+.sched-name{font-size:13px;font-weight:600;color:var(--t1);}
+.sched-ppl{font-size:11px;color:var(--t3);}
+.stat-row{display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid var(--bdr);}
+.stat-row:last-child{border-bottom:none;}
+.stat-label{font-size:12px;color:var(--t2);}
+.stat-val{font-size:15px;font-weight:700;color:var(--acc);}
+
+/* ══ MEETING ROOM ══ */
+#pg-meet{flex-direction:column;background:var(--bg);}
+.meet-top{height:58px;background:var(--s1);border-bottom:1px solid var(--bdr);
+  display:flex;align-items:center;padding:0 20px;gap:12px;flex-shrink:0;box-shadow:var(--sh);}
+.meet-logo{font-family:var(--ff);font-size:18px;font-weight:800;
+  background:linear-gradient(135deg,var(--acc),var(--cyn));-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;}
+.meet-id{padding:5px 13px;background:var(--s2);border:1px solid var(--bdr);
+  border-radius:20px;font-size:12px;font-weight:600;color:var(--t2);cursor:pointer;}
+.meet-id:hover{border-color:var(--acc);color:var(--acc);}
+.enc-badge{display:flex;align-items:center;gap:5px;padding:5px 12px;
+  background:rgba(0,200,122,.08);color:var(--grn);border-radius:20px;
+  font-size:12px;font-weight:600;border:1px solid rgba(0,200,122,.18);}
+.meet-timer{font-family:var(--ff);font-size:16px;font-weight:700;color:var(--t1);margin-left:auto;}
+.meet-rec{display:flex;align-items:center;gap:5px;padding:5px 12px;
+  background:rgba(255,71,87,.08);color:var(--red);border-radius:20px;
+  font-size:12px;font-weight:700;border:1px solid rgba(255,71,87,.2);}
+.leave-btn{padding:7px 18px;background:var(--red);border:none;border-radius:10px;color:#fff;font-size:13px;font-weight:700;}
+.leave-btn:hover{background:#e03040;}
+/* video */
+.meet-body{flex:1;display:flex;overflow:hidden;}
+.video-area{flex:1;display:flex;flex-direction:column;padding:16px;gap:10px;overflow:hidden;}
+.vgrid{flex:1;display:grid;gap:10px;border-radius:16px;overflow:hidden;}
+.vgrid.g1{grid-template-columns:1fr;}
+.vgrid.g2{grid-template-columns:1fr 1fr;}
+.vgrid.g3{grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr;}
+.vgrid.g3 .vtile:first-child{grid-column:1/-1;}
+.vgrid.g4{grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr;}
+.vtile{background:var(--s2);border-radius:14px;position:relative;overflow:hidden;
+  display:flex;align-items:center;justify-content:center;
+  border:2px solid var(--bdr);transition:border .2s;}
+.vtile.speaking{border-color:var(--grn);box-shadow:0 0 18px rgba(0,200,122,.25);}
+.vtile.screenshare{grid-column:1/-1;}
+.vtile-av{width:70px;height:70px;border-radius:50%;display:flex;align-items:center;justify-content:center;
+  font-family:var(--ff);font-size:26px;font-weight:800;color:#fff;}
+.vtile-name{position:absolute;bottom:10px;left:12px;background:rgba(255,255,255,.9);
+  color:var(--t1);padding:4px 10px;border-radius:20px;font-size:12px;font-weight:600;}
+.vtile-mute{position:absolute;top:10px;right:10px;width:28px;height:28px;border-radius:50%;
+  background:var(--red);display:flex;align-items:center;justify-content:center;font-size:13px;}
+.vtile-you{position:absolute;top:10px;left:12px;background:var(--acc);color:#fff;
+  padding:3px 10px;border-radius:20px;font-size:11px;font-weight:700;}
+.vtile-ss{position:absolute;top:10px;left:12px;background:var(--acc);color:#fff;
+  padding:4px 12px;border-radius:20px;font-size:12px;font-weight:700;}
+.ss-ph{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;color:var(--t3);}
+/* controls */
+.controls{height:84px;background:var(--s1);border-top:1px solid var(--bdr);
+  display:flex;align-items:center;justify-content:center;gap:8px;padding:0 20px;flex-shrink:0;position:relative;box-shadow:0 -2px 16px rgba(0,0,0,.06);}
+.cbtn{width:52px;height:52px;border-radius:16px;border:none;font-size:22px;
+  transition:all .2s;display:flex;align-items:center;justify-content:center;}
+.cbtn.norm{background:var(--s2);color:var(--t2);}
+.cbtn.norm:hover{background:var(--s3);color:var(--t1);}
+.cbtn.muted{background:var(--red);color:#fff;}
+.cbtn.muted:hover{background:#e03040;}
+.cbtn.col{background:rgba(108,99,255,.1);color:var(--acc);}
+.cbtn.col:hover{background:rgba(108,99,255,.18);}
+.cbtn.act{background:rgba(108,99,255,.2);color:var(--acc);box-shadow:0 0 12px rgba(108,99,255,.3);}
+.end-btn{width:56px;height:52px;border-radius:16px;background:var(--red);color:#fff;
+  border:none;font-size:22px;display:flex;align-items:center;justify-content:center;transition:all .2s;}
+.end-btn:hover{background:#e03040;transform:scale(1.05);}
+.cwrap{display:flex;flex-direction:column;align-items:center;padding-bottom:18px;position:relative;}
+.clbl{position:absolute;bottom:-2px;font-size:10px;color:var(--t3);white-space:nowrap;}
+.ctrl-right{position:absolute;right:20px;display:flex;gap:8px;}
+/* panel */
+.meet-panel{width:0;background:var(--s1);border-left:1px solid var(--bdr);
+  display:flex;flex-direction:column;overflow:hidden;transition:width .3s;flex-shrink:0;}
+.meet-panel.open{width:320px;}
+.mp-tabs{display:flex;border-bottom:1px solid var(--bdr);overflow-x:auto;}
+.mp-tab{padding:13px 8px;text-align:center;font-size:11px;font-weight:600;color:var(--t3);
+  cursor:pointer;border-bottom:2px solid transparent;border:none;background:none;white-space:nowrap;flex:1;transition:all .2s;}
+.mp-tab.on{color:var(--acc);border-bottom-color:var(--acc);}
+.mp-content{flex:1;overflow:hidden;display:flex;flex-direction:column;}
+/* chat */
+.chat-msgs{flex:1;overflow-y:auto;padding:14px;display:flex;flex-direction:column;gap:10px;}
+.cmsg{}
+.cmsg-who{font-size:11px;font-weight:700;color:var(--acc);margin-bottom:3px;}
+.cmsg-who.you{color:var(--cyn);}
+.cmsg-bubble{display:inline-block;padding:9px 13px;border-radius:14px;
+  background:var(--s2);font-size:13px;line-height:1.5;max-width:92%;word-break:break-word;color:var(--t1);}
+.cmsg.mine{text-align:right;}
+.cmsg.mine .cmsg-bubble{background:rgba(108,99,255,.1);border:1px solid rgba(108,99,255,.2);}
+.cmsg-time{font-size:10px;color:var(--t3);margin-top:3px;}
+.chat-in{padding:12px;border-top:1px solid var(--bdr);display:flex;gap:8px;}
+.chat-ta{flex:1;background:var(--s2);border:1.5px solid var(--bdr);border-radius:12px;
+  padding:9px 13px;font-size:13px;color:var(--t1);outline:none;resize:none;max-height:80px;}
+.chat-ta:focus{border-color:var(--acc);}
+.chat-sb{width:38px;height:38px;background:linear-gradient(135deg,var(--acc),var(--cyn));
+  border:none;border-radius:10px;color:#fff;font-size:16px;display:flex;align-items:center;justify-content:center;}
+/* participants */
+.part-list{overflow-y:auto;padding:10px;}
+.part-item{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:12px;margin-bottom:4px;transition:background .15s;}
+.part-item:hover{background:var(--s2);}
+.part-av{width:38px;height:38px;border-radius:50%;display:flex;align-items:center;justify-content:center;
+  font-weight:800;font-size:14px;color:#fff;flex-shrink:0;}
+.part-name{font-size:13px;font-weight:600;color:var(--t1);}
+.part-role{font-size:11px;color:var(--t3);}
+.part-ic{width:26px;height:26px;border-radius:8px;background:var(--s2);
+  display:flex;align-items:center;justify-content:center;font-size:12px;}
+/* files */
+.files-list{overflow-y:auto;padding:10px;}
+.file-item{display:flex;align-items:center;gap:10px;padding:11px 12px;
+  background:var(--s2);border:1px solid var(--bdr);border-radius:12px;margin-bottom:8px;cursor:pointer;transition:all .2s;}
+.file-item:hover{border-color:var(--acc);background:rgba(108,99,255,.04);}
+.file-icon{width:38px;height:38px;border-radius:10px;background:var(--s1);
+  display:flex;align-items:center;justify-content:center;font-size:19px;flex-shrink:0;border:1px solid var(--bdr);}
+.file-name{font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--t1);}
+.file-meta{font-size:11px;color:var(--t3);}
+.file-dl{background:none;border:none;color:var(--acc);font-size:18px;}
+.file-upload{margin:10px;padding:12px;background:var(--s2);border:2px dashed var(--bdr2);
+  border-radius:12px;text-align:center;cursor:pointer;transition:all .2s;color:var(--t2);font-size:13px;font-weight:600;display:block;}
+.file-upload:hover{border-color:var(--acc);color:var(--acc);background:rgba(108,99,255,.04);}
+/* whiteboard in panel */
+.wb-toolbar{padding:8px 10px;border-bottom:1px solid var(--bdr);display:flex;gap:5px;flex-wrap:wrap;align-items:center;}
+.wb-tool{width:32px;height:32px;border-radius:8px;border:none;background:var(--s2);
+  color:var(--t2);font-size:15px;transition:all .2s;display:flex;align-items:center;justify-content:center;}
+.wb-tool:hover{background:var(--s3);color:var(--t1);}
+.wb-tool.on{background:rgba(108,99,255,.15);color:var(--acc);}
+.wbcol{width:20px;height:20px;border-radius:50%;cursor:pointer;border:2px solid transparent;transition:all .2s;flex-shrink:0;}
+.wbcol.on{border-color:var(--acc);transform:scale(1.2);}
+canvas{display:block;}
+/* security */
+.sec-list{padding:12px;overflow-y:auto;}
+.sec-item{display:flex;align-items:center;gap:11px;padding:11px 13px;
+  background:var(--s2);border-radius:12px;margin-bottom:8px;border:1px solid var(--bdr);}
+.sec-icon{width:36px;height:36px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:17px;flex-shrink:0;}
+.sec-name{font-size:13px;font-weight:600;color:var(--t1);}
+.sec-desc{font-size:11px;color:var(--t3);margin-top:2px;}
+.badge-on{background:rgba(0,200,122,.1);color:var(--grn);border:1px solid rgba(0,200,122,.2);padding:3px 9px;border-radius:20px;font-size:11px;font-weight:700;}
+.badge-off{background:rgba(255,71,87,.08);color:var(--red);border:1px solid rgba(255,71,87,.15);padding:3px 9px;border-radius:20px;font-size:11px;font-weight:700;}
+
+/* ══ WHITEBOARD FULL ══ */
+#pg-wb{flex-direction:column;background:var(--bg);}
+.wb-hd{height:56px;background:var(--s1);border-bottom:1px solid var(--bdr);
+  display:flex;align-items:center;padding:0 16px;gap:10px;flex-shrink:0;box-shadow:var(--sh);}
+.wb-hd-title{font-family:var(--ff);font-size:17px;font-weight:700;}
+.wb-full-tb{display:flex;gap:6px;align-items:center;flex-wrap:wrap;}
+.wbt{width:38px;height:38px;border-radius:10px;border:none;background:var(--s2);
+  color:var(--t2);font-size:16px;transition:all .2s;display:flex;align-items:center;justify-content:center;}
+.wbt:hover{background:var(--s3);color:var(--t1);}
+.wbt.on{background:rgba(108,99,255,.15);color:var(--acc);}
+.wbsep{width:1px;height:28px;background:var(--bdr);margin:0 3px;}
+.wbsize{appearance:none;background:var(--s2);border:1px solid var(--bdr);border-radius:8px;
+  padding:6px 10px;font-size:12px;color:var(--t1);outline:none;cursor:pointer;}
+
+@media(max-width:900px){.lright{display:none;}.meet-panel.open{width:280px;}.auth-wrap{grid-template-columns:1fr;}.auth-left{display:none;}}
+@media(max-width:640px){.lsb{width:54px;}.lcontent{padding:16px;}.new-meet-card{min-width:unset;}}
+</style>
+</head>
+<body>
+<div id="toast"></div>
+
+<!-- ══ AUTH ══ -->
+<div id="pg-auth" class="pg on">
+  <div class="auth-wrap">
+    <div class="auth-left">
+      <h1>Video Meetings,<br/>Reinvented.</h1>
+      <p>HD video calling, screen sharing, live whiteboard, file sharing — all secured with AES-256 end-to-end encryption.</p>
+      <div class="auth-features">
+        <div class="af"><span class="af-icon">🔐</span>End-to-End Encrypted</div>
+        <div class="af"><span class="af-icon">📹</span>HD Video Calling</div>
+        <div class="af"><span class="af-icon">🖥️</span>Screen Sharing</div>
+        <div class="af"><span class="af-icon">🎨</span>Live Whiteboard</div>
+        <div class="af"><span class="af-icon">📁</span>File Sharing</div>
+        <div class="af"><span class="af-icon">👥</span>Up to 100 Users</div>
+      </div>
+    </div>
+    <div class="auth-card">
+      <div class="auth-logo">WaveMeet</div>
+      <div style="font-size:13px;color:var(--t3);margin-bottom:20px;">Secure · Encrypted · Real-time</div>
+      <div class="auth-tabs">
+        <button class="auth-tab on" onclick="setAuthTab('signin',this)">Sign In</button>
+        <button class="auth-tab" onclick="setAuthTab('signup',this)">Sign Up</button>
+      </div>
+      <div id="auth-signin">
+        <div class="fld"><label>Email</label><input id="si-e" type="email" placeholder="you@example.com"/></div>
+        <div class="fld"><label>Password</label><input id="si-p" type="password" placeholder="Your password"/></div>
+        <button class="abtn" onclick="doSignin()">Sign In Securely 🔐</button>
+        <div class="demo-hint">Demo: demo@wavemeet.com / demo1234</div>
+      </div>
+      <div id="auth-signup" style="display:none;">
+        <div class="fld"><label>Full Name</label><input id="su-n" type="text" placeholder="Arjun Mehta"/></div>
+        <div class="fld"><label>Email</label><input id="su-e" type="email" placeholder="you@example.com"/></div>
+        <div class="fld"><label>Password</label><input id="su-p" type="password" placeholder="Min. 8 characters"/></div>
+        <button class="abtn" onclick="doSignup()">Create Account 🚀</button>
+      </div>
+      <div class="auth-switch">Need help? <a onclick="toast('Contact support@wavemeet.com')">Contact Support</a></div>
+    </div>
+  </div>
+</div>
+
+<!-- ══ LOBBY ══ -->
+<div id="pg-lobby" class="pg">
+  <aside class="lsb">
+    <div class="lsb-logo">W</div>
+    <button class="lsb-btn on" onclick="lsbTab(this)" title="Home">🏠</button>
+    <button class="lsb-btn" onclick="lsbTab(this)" title="Schedule">📅</button>
+    <button class="lsb-btn" onclick="lsbTab(this)" title="Recordings">🎬</button>
+    <button class="lsb-btn" onclick="lsbTab(this)" title="Contacts">👥</button>
+    <button class="lsb-btn" onclick="lsbTab(this)" title="Settings">⚙️</button>
+    <div class="lsb-div"></div>
+    <div class="lsb-av" id="lav">A</div>
+  </aside>
+  <div class="lmain">
+    <div class="lhd">
+      <div>
+        <div class="lhd-title" id="greet">Good morning! 👋</div>
+        <div class="lhd-sub">Ready to collaborate?</div>
+      </div>
+      <div class="lhd-right">
+        <div class="badge-live">3 Active Meetings</div>
+        <div style="font-size:13px;color:var(--t3);" id="lclock"></div>
+      </div>
+    </div>
+    <div class="lcontent">
+      <div style="display:flex;flex-direction:column;gap:14px;min-width:290px;max-width:320px;">
+        <div class="new-meet-card">
+          <div class="nmc-title">Start a Meeting</div>
+          <div class="nmc-sub">Launch an instant encrypted video call with HD quality</div>
+          <input class="meet-input" id="meet-name" placeholder="Meeting name (optional)"/>
+          <button class="mbtn mbtn-white" onclick="startMeeting()">📹 Start New Meeting</button>
+          <div style="display:flex;align-items:center;gap:10px;">
+            <div style="flex:1;height:1px;background:rgba(255,255,255,.25);"></div>
+            <span style="font-size:12px;color:rgba(255,255,255,.5);">or join</span>
+            <div style="flex:1;height:1px;background:rgba(255,255,255,.25);"></div>
+          </div>
+          <input class="meet-input" id="join-code" placeholder="Enter code (e.g. WAV-123-456)"/>
+          <button class="mbtn mbtn-outline" onclick="joinMeeting()">🔗 Join with Code</button>
+        </div>
+        <div class="quick-actions">
+          <button class="qa-btn" onclick="openWb()"><span>🎨</span>Whiteboard</button>
+          <button class="qa-btn" onclick="toast('📅 Schedule coming!')"><span>📅</span>Schedule</button>
+          <button class="qa-btn" onclick="toast('🎬 Recordings loading!')"><span>🎬</span>Recordings</button>
+          <button class="qa-btn" onclick="toast('👥 Contacts loading!')"><span>👥</span>Contacts</button>
+        </div>
+      </div>
+      <div class="rmeet-list">
+        <div class="rmeet-title">Recent & Active Meetings</div>
+        <div id="rlist"></div>
+      </div>
+    </div>
+  </div>
+  <div class="lright">
+    <div class="lrc">
+      <div class="lrc-title">📅 Upcoming Today</div>
+      <div class="sched"><div class="sched-time">2:00 PM</div><div class="sched-name">Product Design Review</div><div class="sched-ppl">👥 6 participants</div></div>
+      <div class="sched" style="border-left-color:var(--pnk);"><div class="sched-time" style="color:var(--pnk);">4:30 PM</div><div class="sched-name">Sprint Planning</div><div class="sched-ppl">👥 12 participants</div></div>
+      <div class="sched" style="border-left-color:var(--grn);"><div class="sched-time" style="color:var(--grn);">Tomorrow 10 AM</div><div class="sched-name">Client Presentation</div><div class="sched-ppl">👥 3 participants</div></div>
+    </div>
+    <div class="lrc">
+      <div class="lrc-title">📊 This Week</div>
+      <div class="stat-row"><span class="stat-label">Meetings held</span><span class="stat-val">14</span></div>
+      <div class="stat-row"><span class="stat-label">Hours in calls</span><span class="stat-val">8.5h</span></div>
+      <div class="stat-row"><span class="stat-label">Files shared</span><span class="stat-val">23</span></div>
+      <div class="stat-row"><span class="stat-label">Participants</span><span class="stat-val">47</span></div>
+    </div>
+    <div class="lrc" style="background:linear-gradient(135deg,rgba(108,99,255,.06),rgba(0,184,200,.04));border-color:rgba(108,99,255,.2);">
+      <div style="font-size:13px;font-weight:700;color:var(--acc);margin-bottom:6px;">🔐 Security Status</div>
+      <div style="font-size:12px;color:var(--t2);line-height:1.6;">All meetings protected with AES-256 end-to-end encryption.</div>
+      <div style="margin-top:8px;display:flex;align-items:center;gap:6px;font-size:12px;color:var(--grn);font-weight:600;">✅ All systems secure</div>
+    </div>
+  </div>
+</div>
+
+<!-- ══ MEETING ROOM ══ -->
+<div id="pg-meet" class="pg">
+  <div class="meet-top">
+    <div class="meet-logo">WaveMeet</div>
+    <div class="meet-id" onclick="copyId()" id="meet-id-el">WAV-000-000 📋</div>
+    <div class="enc-badge">🔐 AES-256 Encrypted</div>
+    <div class="meet-timer" id="meet-timer">00:00</div>
+    <div class="meet-rec" id="rec-badge" style="display:none;">⏺ REC</div>
+    <button class="leave-btn" onclick="leaveMeet()">Leave ✕</button>
+  </div>
+  <div class="meet-body">
+    <div class="video-area">
+      <div class="vgrid g4" id="vgrid"></div>
+    </div>
+    <div class="meet-panel" id="mpanel">
+      <div class="mp-tabs">
+        <button class="mp-tab on" onclick="setMpTab('chat',this)">💬 Chat</button>
+        <button class="mp-tab" onclick="setMpTab('people',this)">👥 People</button>
+        <button class="mp-tab" onclick="setMpTab('files',this)">📁 Files</button>
+        <button class="mp-tab" onclick="setMpTab('board',this)">🎨 Board</button>
+        <button class="mp-tab" onclick="setMpTab('sec',this)">🔐 Sec</button>
+      </div>
+      <div class="mp-content">
+        <!-- chat -->
+        <div id="mp-chat" style="display:flex;flex-direction:column;height:100%;">
+          <div class="chat-msgs" id="chat-msgs"></div>
+          <div class="chat-in">
+            <textarea class="chat-ta" id="chat-inp" rows="1" placeholder="Send a message…"
+              onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();sendChat();}"></textarea>
+            <button class="chat-sb" onclick="sendChat()">➤</button>
+          </div>
+        </div>
+        <!-- people -->
+        <div id="mp-people" style="display:none;flex-direction:column;height:100%;">
+          <div style="padding:12px 14px;border-bottom:1px solid var(--bdr);font-size:13px;color:var(--t2);"><span id="pcnt">4</span> participants</div>
+          <div class="part-list" id="plist"></div>
+        </div>
+        <!-- files -->
+        <div id="mp-files" style="display:none;flex-direction:column;height:100%;">
+          <label class="file-upload">📤 Upload & Share a File<input type="file" style="display:none;" onchange="shareFile(this)"/></label>
+          <div class="files-list" id="flist"></div>
+        </div>
+        <!-- board -->
+        <div id="mp-board" style="display:none;flex-direction:column;height:100%;">
+          <div class="wb-toolbar">
+            <button class="wb-tool on" onclick="setWT('pen',this)">✏️</button>
+            <button class="wb-tool" onclick="setWT('line',this)">📏</button>
+            <button class="wb-tool" onclick="setWT('rect',this)">⬜</button>
+            <button class="wb-tool" onclick="setWT('circle',this)">⭕</button>
+            <button class="wb-tool" onclick="setWT('erase',this)">🧹</button>
+            <button class="wb-tool" onclick="clearWb('wbc')">🗑️</button>
+            <div style="display:flex;gap:4px;margin-left:4px;">
+              <div class="wbcol on" style="background:#1a1a2e;" onclick="setWC('#1a1a2e',this)"></div>
+              <div class="wbcol" style="background:#6c63ff;" onclick="setWC('#6c63ff',this)"></div>
+              <div class="wbcol" style="background:#00c87a;" onclick="setWC('#00c87a',this)"></div>
+              <div class="wbcol" style="background:#ff4757;" onclick="setWC('#ff4757',this)"></div>
+              <div class="wbcol" style="background:#ffa502;" onclick="setWC('#ffa502',this)"></div>
+              <div class="wbcol" style="background:#ff6b9d;" onclick="setWC('#ff6b9d',this)"></div>
+            </div>
+          </div>
+          <canvas id="wbc" style="flex:1;background:#f8f9ff;cursor:crosshair;"></canvas>
+        </div>
+        <!-- security -->
+        <div id="mp-sec" style="display:none;overflow-y:auto;">
+          <div class="sec-list">
+            <div class="sec-item"><div class="sec-icon" style="background:rgba(0,200,122,.1);">🔐</div><div style="flex:1;"><div class="sec-name">End-to-End Encryption</div><div class="sec-desc">AES-256 bit active</div></div><span class="badge-on">ON</span></div>
+            <div class="sec-item"><div class="sec-icon" style="background:rgba(108,99,255,.1);">🛡️</div><div style="flex:1;"><div class="sec-name">Waiting Room</div><div class="sec-desc">Approve before entry</div></div><span class="badge-on">ON</span></div>
+            <div class="sec-item"><div class="sec-icon" style="background:rgba(255,165,2,.1);">🔑</div><div style="flex:1;"><div class="sec-name">Meeting Password</div><div class="sec-desc">Password protection</div></div><span class="badge-on">ON</span></div>
+            <div class="sec-item"><div class="sec-icon" style="background:rgba(0,184,200,.1);">📡</div><div style="flex:1;"><div class="sec-name">Secure SRTP</div><div class="sec-desc">Media encrypted in transit</div></div><span class="badge-on">ON</span></div>
+            <div class="sec-item"><div class="sec-icon" style="background:rgba(255,71,87,.08);">👁️</div><div style="flex:1;"><div class="sec-name">Data Collection</div><div class="sec-desc">No data stored or sold</div></div><span class="badge-off">OFF</span></div>
+            <div class="sec-item"><div class="sec-icon" style="background:rgba(0,200,122,.1);">🔒</div><div style="flex:1;"><div class="sec-name">Lock Meeting</div><div class="sec-desc">Block new joiners</div></div>
+              <button id="lock-btn" onclick="toggleLock()" style="padding:4px 12px;border-radius:20px;font-size:11px;font-weight:700;background:var(--s3);color:var(--t2);border:1px solid var(--bdr);cursor:pointer;">Lock</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <!-- controls -->
+  <div class="controls">
+    <div class="cwrap"><button class="cbtn norm" id="btn-mic" onclick="toggleMic()">🎙️</button><span class="clbl">Mic</span></div>
+    <div class="cwrap"><button class="cbtn norm" id="btn-cam" onclick="toggleCam()">📹</button><span class="clbl">Camera</span></div>
+    <div class="cwrap"><button class="cbtn col" id="btn-scr" onclick="toggleScreen()">🖥️</button><span class="clbl">Share</span></div>
+    <div class="cwrap"><button class="cbtn col" id="btn-hand" onclick="raiseHand()">✋</button><span class="clbl">Hand</span></div>
+    <div class="cwrap"><button class="cbtn col" id="btn-rec" onclick="toggleRec()">⏺</button><span class="clbl">Record</span></div>
+    <div class="cwrap"><button class="cbtn col" onclick="setMpTab('board',null);openPanel()">🎨</button><span class="clbl">Board</span></div>
+    <div class="cwrap" style="position:relative;">
+      <button class="cbtn col" onclick="toggleReact()">😊</button>
+      <span class="clbl">React</span>
+      <div id="rpop" style="display:none;position:absolute;bottom:58px;left:50%;transform:translateX(-50%);
+        background:var(--s1);border:1px solid var(--bdr);border-radius:16px;padding:10px;
+        display:none;gap:8px;box-shadow:var(--sha);white-space:nowrap;">
+        <span style="font-size:26px;cursor:pointer;" onclick="doReact('👍')">👍</span>
+        <span style="font-size:26px;cursor:pointer;" onclick="doReact('❤️')">❤️</span>
+        <span style="font-size:26px;cursor:pointer;" onclick="doReact('😂')">😂</span>
+        <span style="font-size:26px;cursor:pointer;" onclick="doReact('😮')">😮</span>
+        <span style="font-size:26px;cursor:pointer;" onclick="doReact('👏')">👏</span>
+        <span style="font-size:26px;cursor:pointer;" onclick="doReact('🎉')">🎉</span>
+      </div>
+    </div>
+    <button class="end-btn" onclick="leaveMeet()">📵</button>
+    <div class="ctrl-right">
+      <button class="cbtn col" onclick="togglePanel('chat')" title="Chat">💬</button>
+      <button class="cbtn col" onclick="togglePanel('people')" title="People">👥</button>
+      <button class="cbtn col" onclick="togglePanel('files')" title="Files">📁</button>
+    </div>
+  </div>
+</div>
+
+<!-- ══ WHITEBOARD ══ -->
+<div id="pg-wb" class="pg" style="flex-direction:column;">
+  <div class="wb-hd">
+    <button onclick="closeWb()" style="background:none;border:none;color:var(--t2);font-size:20px;padding:4px 8px;border-radius:8px;">←</button>
+    <div class="wb-hd-title">🎨 Collaborative Whiteboard</div>
+    <div class="wb-full-tb">
+      <button class="wbt on" onclick="setWBT('pen',this)">✏️</button>
+      <button class="wbt" onclick="setWBT('line',this)">📏</button>
+      <button class="wbt" onclick="setWBT('rect',this)">⬜</button>
+      <button class="wbt" onclick="setWBT('circle',this)">⭕</button>
+      <button class="wbt" onclick="setWBT('text',this)">T</button>
+      <button class="wbt" onclick="setWBT('erase',this)">🧹</button>
+      <div class="wbsep"></div>
+      <div class="wbcol on" style="width:24px;height:24px;background:#1a1a2e;" onclick="setWBC('#1a1a2e',this)"></div>
+      <div class="wbcol" style="width:24px;height:24px;background:#6c63ff;" onclick="setWBC('#6c63ff',this)"></div>
+      <div class="wbcol" style="width:24px;height:24px;background:#00c87a;" onclick="setWBC('#00c87a',this)"></div>
+      <div class="wbcol" style="width:24px;height:24px;background:#ff4757;" onclick="setWBC('#ff4757',this)"></div>
+      <div class="wbcol" style="width:24px;height:24px;background:#ffa502;" onclick="setWBC('#ffa502',this)"></div>
+      <div class="wbcol" style="width:24px;height:24px;background:#ff6b9d;" onclick="setWBC('#ff6b9d',this)"></div>
+      <div class="wbcol" style="width:24px;height:24px;background:#00b8c8;" onclick="setWBC('#00b8c8',this)"></div>
+      <div class="wbsep"></div>
+      <select class="wbsize" onchange="wbf.size=parseInt(this.value)">
+        <option value="2">Thin</option><option value="4" selected>Normal</option>
+        <option value="8">Thick</option><option value="16">Bold</option>
+      </select>
+      <div class="wbsep"></div>
+      <button class="wbt" onclick="clearWb('wbmain')">🗑️</button>
+      <button class="wbt" onclick="dlWb()">💾</button>
+    </div>
+    <div style="margin-left:auto;display:flex;align-items:center;gap:10px;">
+      <div style="font-size:12px;color:var(--grn);font-weight:600;display:flex;align-items:center;gap:5px;">
+        <div style="width:7px;height:7px;background:var(--grn);border-radius:50%;"></div>3 collaborators
+      </div>
+      <button onclick="toast('Board link copied! 🔗')" style="padding:8px 18px;background:linear-gradient(135deg,var(--acc),var(--cyn));border:none;border-radius:10px;color:#fff;font-size:13px;font-weight:700;">Share</button>
+    </div>
+  </div>
+  <canvas id="wbmain" style="flex:1;background:#ffffff;cursor:crosshair;display:block;"></canvas>
+</div>
+
+<script>
+/* ── TOAST ── */
+function toast(m){
+  var t=document.getElementById('toast');
+  t.textContent=m;t.classList.add('on');
+  clearTimeout(window._tt);
+  window._tt=setTimeout(function(){t.classList.remove('on');},2600);
+}
+
+/* ── PAGES ── */
+function showPg(id){
+  document.querySelectorAll('.pg').forEach(function(p){p.classList.remove('on');p.style.display='none';});
+  var pg=document.getElementById(id);
+  pg.style.display='flex';
+  pg.classList.add('on');
+}
+
+/* ── STATE ── */
+var users=JSON.parse(localStorage.getItem('wm_u')||'[]');
+var me=JSON.parse(localStorage.getItem('wm_me')||'null');
+var mic=true,cam=true,screen=false,rec=false,handRaised=false,locked=false;
+var timerInt=null,timerSec=0;
+var panelOpen=false,curTab='chat';
+var reactOpen=false;
+var meetId='';
+
+var WB={tool:'pen',color:'#1a1a2e',size:4,drawing:false,last:null,ctx:null,canvas:null,snap:null,sx:0,sy:0};
+var wbf={tool:'pen',color:'#1a1a2e',size:4,drawing:false,last:null,ctx:null,canvas:null,snap:null,sx:0,sy:0};
+
+var PARTS=[
+  {name:'Priya Sharma',col:'#ff6b9d',mic:true,cam:true,host:true},
+  {name:'Rahul Kapoor',col:'#6c63ff',mic:false,cam:true,host:false},
+  {name:'Ananya Singh',col:'#ffa502',mic:true,cam:false,host:false},
+];
+var SEED_CHAT=[
+  {who:'Priya Sharma',mine:false,txt:"Hey everyone! Let's start the design review 🎨",time:'10:01'},
+  {who:'Rahul Kapoor',mine:false,txt:'Ready! Can you share your screen?',time:'10:02'},
+  {who:'Priya Sharma',mine:false,txt:'Sure! Also uploaded wireframes in Files 📁',time:'10:02'},
+];
+var chatMsgs=[];
+var FILES=[
+  {name:'Design_Wireframes_v3.fig',size:'4.2 MB',icon:'🎨',by:'Priya'},
+  {name:'Meeting_Notes.pdf',size:'1.1 MB',icon:'📄',by:'Rahul'},
+  {name:'Architecture.png',size:'2.8 MB',icon:'🖼️',by:'Ananya'},
+  {name:'Sprint_Backlog.xlsx',size:'890 KB',icon:'📊',by:'You'},
+];
+var RECENT=[
+  {name:'Product Design Review',id:'WAV-234-891',time:'Active now',people:6,active:true,col:'#6c63ff'},
+  {name:'Dev Standup',id:'WAV-112-445',time:'10 min ago',people:8,active:true,col:'#00c87a'},
+  {name:'Client Demo',id:'WAV-876-002',time:'Yesterday 3PM',people:4,active:false,col:'#ff6b9d'},
+  {name:'Sprint Planning',id:'WAV-554-331',time:'Monday 10AM',people:12,active:false,col:'#ffa502'},
+  {name:'Team Retrospective',id:'WAV-990-112',time:'Last Friday',people:9,active:false,col:'#00b8c8'},
+];
+
+/* ── AUTH ── */
+function setAuthTab(tab,el){
+  document.querySelectorAll('.auth-tab').forEach(function(t){t.classList.remove('on');});
+  el.classList.add('on');
+  document.getElementById('auth-signin').style.display=tab==='signin'?'block':'none';
+  document.getElementById('auth-signup').style.display=tab==='signup'?'block':'none';
+}
+function doSignin(){
+  var e=document.getElementById('si-e').value.trim();
+  var p=document.getElementById('si-p').value;
+  if(!e||!p){toast('Please enter email & password');return;}
+  var u=users.find(function(x){return x.email===e&&x.password===p;});
+  if(!u){
+    if(e==='demo@wavemeet.com'&&p==='demo1234'){
+      u={name:'Arjun Mehta',email:e,password:p,col:'#6c63ff'};
+    } else {
+      toast('Wrong credentials. Try demo@wavemeet.com / demo1234');return;
+    }
+  }
+  me=u;localStorage.setItem('wm_me',JSON.stringify(me));
+  initLobby();
+}
+function doSignup(){
+  var n=document.getElementById('su-n').value.trim();
+  var e=document.getElementById('su-e').value.trim();
+  var p=document.getElementById('su-p').value;
+  if(!n||!e||!p){toast('Please fill all fields');return;}
+  if(p.length<8){toast('Password must be 8+ characters');return;}
+  if(users.find(function(x){return x.email===e;})){toast('Email already registered!');return;}
+  var u={name:n,email:e,password:p,col:'#6c63ff'};
+  users.push(u);localStorage.setItem('wm_u',JSON.stringify(users));
+  me=u;localStorage.setItem('wm_me',JSON.stringify(me));
+  initLobby();
+}
+
+/* ── LOBBY ── */
+function initLobby(){
+  showPg('pg-lobby');
+  var h=new Date().getHours();
+  var g=h<12?'Good morning':h<17?'Good afternoon':'Good evening';
+  document.getElementById('greet').textContent=g+', '+me.name.split(' ')[0]+'! 👋';
+  document.getElementById('lav').textContent=me.name[0].toUpperCase();
+  document.getElementById('lav').style.background=me.col||'#6c63ff';
+  startClock();
+  renderRecent();
+}
+function startClock(){
+  function tick(){
+    var d=new Date();
+    var h=d.getHours(),mi=d.getMinutes();
+    document.getElementById('lclock').textContent=(h<10?'0'+h:h)+':'+(mi<10?'0'+mi:mi);
+  }
+  tick();setInterval(tick,1000);
+}
+function renderRecent(){
+  document.getElementById('rlist').innerHTML=RECENT.map(function(m){
+    return '<div class="rmeet-item" onclick="joinSpec(\''+m.id+'\',\''+m.name+'\')">'
+      +'<div class="rmi-icon" style="background:'+m.col+'22;">'+( m.active?'📹':'🎬')+'</div>'
+      +'<div style="flex:1;min-width:0;"><div class="rmi-name">'+m.name+'</div><div class="rmi-meta">'+m.id+' · '+m.time+' · '+m.people+' people</div></div>'
+      +'<div class="rmi-badge '+(m.active?'badge-join':'badge-end')+'">'+(m.active?'JOIN':'Ended')+'</div>'
+      +'</div>';
+  }).join('');
+}
+function lsbTab(el){
+  document.querySelectorAll('.lsb-btn').forEach(function(b){b.classList.remove('on');});
+  el.classList.add('on');
+}
+function startMeeting(){
+  var name=document.getElementById('meet-name').value.trim()||'My Meeting';
+  var id='WAV-'+Math.floor(100+Math.random()*900)+'-'+Math.floor(100+Math.random()*900);
+  launchMeet(id,name);
+}
+function joinMeeting(){
+  var code=document.getElementById('join-code').value.trim();
+  if(!code){toast('Please enter a meeting code');return;}
+  launchMeet(code,'Meeting');
+}
+function joinSpec(id,name){launchMeet(id,name);}
+
+/* ── LAUNCH MEETING ── */
+function launchMeet(id,name){
+  meetId=id;mic=true;cam=true;screen=false;rec=false;handRaised=false;timerSec=0;
+  showPg('pg-meet');
+  document.getElementById('meet-id-el').textContent=id+' 📋';
+  document.getElementById('btn-mic').className='cbtn norm';document.getElementById('btn-mic').textContent='🎙️';
+  document.getElementById('btn-cam').className='cbtn norm';document.getElementById('btn-cam').textContent='📹';
+  document.getElementById('btn-scr').className='cbtn col';
+  document.getElementById('btn-hand').className='cbtn col';
+  document.getElementById('btn-rec').className='cbtn col';document.getElementById('btn-rec').textContent='⏺';
+  document.getElementById('rec-badge').style.display='none';
+  buildGrid();startTimer();
+  chatMsgs=SEED_CHAT.slice();renderChat();
+  renderParts();renderFiles();
+  setTimeout(function(){initWB('wbc',WB);},100);
+  toast('Meeting started! 🔐 Encrypted connection established');
+  setTimeout(function(){addChat('Ananya Singh',false,'Can we look at the whiteboard? 🎨');},4000);
+  setTimeout(function(){addChat('Rahul Kapoor',false,'Architecture diagram uploaded to Files 📁');},8000);
+}
+
+/* ── VIDEO GRID ── */
+function buildGrid(){
+  var all=[{name:me?me.name:'You',col:me?me.col:'#6c63ff',you:true,mic:true,cam:true}].concat(PARTS);
+  var g=document.getElementById('vgrid');
+  var cls=all.length<=1?'g1':all.length===2?'g2':all.length===3?'g3':'g4';
+  g.className='vgrid '+cls;
+  g.innerHTML=all.map(function(p,i){
+    return '<div class="vtile '+(i===0?'speaking':'')+'" id="vt'+i+'">'
+      +'<div class="vtile-av" style="background:'+(p.col||'#6c63ff')+'">'+(p.name[0].toUpperCase())+'</div>'
+      +(p.you?'<div class="vtile-you">You</div>':'')
+      +(!p.mic?'<div class="vtile-mute">🔇</div>':'')
+      +'<div class="vtile-name">'+p.name+'</div>'
+      +'</div>';
+  }).join('');
+  var si=0;
+  clearInterval(window._spkInt);
+  window._spkInt=setInterval(function(){
+    document.querySelectorAll('.vtile').forEach(function(v){v.classList.remove('speaking');});
+    var ts=document.querySelectorAll('.vtile');
+    if(ts[si])ts[si].classList.add('speaking');
+    si=(si+1)%ts.length;
+  },2500);
+}
+
+/* ── CONTROLS ── */
+function toggleMic(){
+  mic=!mic;
+  var b=document.getElementById('btn-mic');
+  b.className='cbtn '+(mic?'norm':'muted');
+  b.textContent=mic?'🎙️':'🔇';
+  toast(mic?'Mic on 🎙️':'Mic muted 🔇');
+}
+function toggleCam(){
+  cam=!cam;
+  var b=document.getElementById('btn-cam');
+  b.className='cbtn '+(cam?'norm':'muted');
+  b.textContent=cam?'📹':'📷';
+  toast(cam?'Camera on 📹':'Camera off 📷');
+}
+function toggleScreen(){
+  screen=!screen;
+  document.getElementById('btn-scr').className='cbtn '+(screen?'act':'col');
+  var g=document.getElementById('vgrid');
+  if(screen){
+    toast('Screen sharing started 🖥️');
+    var d=document.createElement('div');
+    d.className='vtile screenshare';d.id='sstile';
+    d.innerHTML='<div class="vtile-ss">🖥️ Your Screen</div><div class="ss-ph"><div style="font-size:50px;">🖥️</div><p style="font-size:13px;color:var(--t3);">Sharing your screen</p></div>';
+    g.insertBefore(d,g.firstChild);g.className='vgrid g3';
+  } else {
+    toast('Screen sharing stopped');
+    var ss=document.getElementById('sstile');if(ss)ss.remove();
+    var n=g.querySelectorAll('.vtile').length;
+    g.className='vgrid '+(n<=1?'g1':n===2?'g2':n===3?'g3':'g4');
+  }
+}
+function raiseHand(){
+  handRaised=!handRaised;
+  document.getElementById('btn-hand').className='cbtn '+(handRaised?'act':'col');
+  toast(handRaised?'Hand raised ✋':'Hand lowered');
+  if(handRaised)addChat('System','✋ '+(me?me.name:'You')+' raised their hand',true);
+}
+function toggleRec(){
+  rec=!rec;
+  var b=document.getElementById('btn-rec');
+  b.className='cbtn '+(rec?'act':'col');
+  b.textContent=rec?'⏹':'⏺';
+  document.getElementById('rec-badge').style.display=rec?'flex':'none';
+  toast(rec?'Recording started ⏺':'Recording stopped ⏹');
+}
+function toggleLock(){
+  locked=!locked;
+  var b=document.getElementById('lock-btn');
+  b.textContent=locked?'Unlock':'Lock';
+  b.style.color=locked?'var(--red)':'var(--t2)';
+  toast(locked?'Meeting locked 🔒':'Meeting unlocked 🔓');
+}
+function toggleReact(){
+  reactOpen=!reactOpen;
+  var p=document.getElementById('rpop');
+  p.style.display=reactOpen?'flex':'none';
+}
+function doReact(e){
+  reactOpen=false;document.getElementById('rpop').style.display='none';
+  toast(e+' Reaction sent!');
+  var el=document.createElement('div');
+  el.style.cssText='position:fixed;bottom:100px;left:50%;font-size:44px;pointer-events:none;z-index:999;transform:translateX(-50%);animation:floatUp 1.5s ease forwards;';
+  el.textContent=e;document.body.appendChild(el);
+  setTimeout(function(){el.remove();},1600);
+}
+
+/* ── PANEL ── */
+function openPanel(){
+  document.getElementById('mpanel').classList.add('open');panelOpen=true;
+}
+function togglePanel(tab){
+  var panel=document.getElementById('mpanel');
+  if(panelOpen&&curTab===tab){panel.classList.remove('open');panelOpen=false;}
+  else{panel.classList.add('open');panelOpen=true;curTab=tab;setMpTab(tab,null);}
+}
+function setMpTab(tab,el){
+  curTab=tab;
+  document.getElementById('mpanel').classList.add('open');panelOpen=true;
+  ['chat','people','files','board','sec'].forEach(function(t){
+    var e=document.getElementById('mp-'+t);
+    if(e)e.style.display=t===tab?(t==='board'||t==='sec'?'block':'flex'):'none';
+  });
+  document.querySelectorAll('.mp-tab').forEach(function(t){t.classList.remove('on');});
+  if(el){el.classList.add('on');}
+  if(tab==='board')setTimeout(function(){initWB('wbc',WB);},60);
+}
+
+/* ── CHAT ── */
+function renderChat(){
+  var el=document.getElementById('chat-msgs');
+  el.innerHTML=chatMsgs.map(function(m){
+    return '<div class="cmsg '+(m.mine?'mine':'')+'">'
+      +(m.mine?'<div class="cmsg-who you">You</div>':'<div class="cmsg-who">'+m.who+'</div>')
+      +'<div class="cmsg-bubble">'+m.txt+'</div>'
+      +'<div class="cmsg-time">'+m.time+'</div>'
+      +'</div>';
+  }).join('');
+  el.scrollTop=el.scrollHeight;
+}
+function addChat(who,mine,txt,sys){
+  var d=new Date();
+  var t=(d.getHours()<10?'0'+d.getHours():d.getHours())+':'+(d.getMinutes()<10?'0'+d.getMinutes():d.getMinutes());
+  chatMsgs.push({who:who,mine:mine,txt:txt,time:t});
+  renderChat();
+}
+function sendChat(){
+  var inp=document.getElementById('chat-inp');
+  var txt=inp.value.trim();if(!txt)return;
+  addChat(me?me.name:'You',true,txt);
+  inp.value='';
+  var replies=["Got it! 👍","Sounds good 🙌","Let me check that","Great point! 💡","Noted 📝","Thanks!"];
+  if(Math.random()>.4){
+    var u=PARTS[Math.floor(Math.random()*PARTS.length)];
+    setTimeout(function(){addChat(u.name,false,replies[Math.floor(Math.random()*replies.length)]);},1200);
+  }
+}
+
+/* ── PARTICIPANTS ── */
+function renderParts(){
+  var all=[{name:me?me.name:'You',col:me?me.col:'#6c63ff',mic:true,cam:true,host:false,you:true}].concat(PARTS);
+  document.getElementById('pcnt').textContent=all.length;
+  document.getElementById('plist').innerHTML=all.map(function(p){
+    return '<div class="part-item">'
+      +'<div class="part-av" style="background:'+(p.col||'#6c63ff')+'">'+(p.name[0].toUpperCase())+'</div>'
+      +'<div style="flex:1;min-width:0;"><div class="part-name">'+p.name+(p.you?' (You)':'')+(p.host?' 👑':'')+'</div><div class="part-role">'+(p.host?'Host':'Participant')+'</div></div>'
+      +'<div style="display:flex;gap:4px;"><div class="part-ic">'+(p.mic?'🎙️':'🔇')+'</div><div class="part-ic">'+(p.cam?'📹':'📷')+'</div></div>'
+      +'</div>';
+  }).join('');
+}
+
+/* ── FILES ── */
+function renderFiles(){
+  document.getElementById('flist').innerHTML=FILES.map(function(f){
+    return '<div class="file-item" onclick="toast(\'Downloading '+f.name+'…\')">'
+      +'<div class="file-icon">'+f.icon+'</div>'
+      +'<div style="flex:1;min-width:0;"><div class="file-name">'+f.name+'</div><div class="file-meta">'+f.size+' · '+f.by+'</div></div>'
+      +'<button class="file-dl" onclick="event.stopPropagation();toast(\'Downloading… 📥\')">↓</button>'
+      +'</div>';
+  }).join('');
+}
+function shareFile(inp){
+  if(!inp.files||!inp.files[0])return;
+  var f=inp.files[0];
+  var sz=(f.size/1024/1024).toFixed(1)+' MB';
+  var ext=f.name.split('.').pop().toLowerCase();
+  var icons={pdf:'📄',png:'🖼️',jpg:'🖼️',fig:'🎨',xlsx:'📊',docx:'📝',mp4:'🎬',zip:'📦'};
+  FILES.unshift({name:f.name,size:sz,icon:icons[ext]||'📁',by:'You'});
+  renderFiles();
+  toast('Shared: '+f.name+' 📤');
+  addChat(me?me.name:'You',true,'Shared a file: '+f.name+' 📁');
+}
+
+/* ── TIMER ── */
+function startTimer(){
+  clearInterval(timerInt);timerSec=0;
+  timerInt=setInterval(function(){
+    timerSec++;
+    var m=Math.floor(timerSec/60),s=timerSec%60;
+    document.getElementById('meet-timer').textContent=(m<10?'0'+m:m)+':'+(s<10?'0'+s:s);
+  },1000);
+}
+function copyId(){
+  try{navigator.clipboard.writeText(meetId);}catch(e){}
+  toast('Meeting ID copied! 📋 '+meetId);
+}
+function leaveMeet(){
+  clearInterval(timerInt);clearInterval(window._spkInt);
+  showPg('pg-lobby');
+  toast('Meeting ended. Duration: '+document.getElementById('meet-timer').textContent+' 👋');
+}
+
+/* ── WHITEBOARD ENGINE ── */
+function initWB(cid,st){
+  var canvas=document.getElementById(cid);if(!canvas)return;
+  var par=canvas.parentElement;
+  var rect=par.getBoundingClientRect();
+  canvas.width=Math.max(rect.width,200);
+  canvas.height=Math.max(rect.height,200);
+  st.canvas=canvas;st.ctx=canvas.getContext('2d');
+  var bg=cid==='wbmain'?'#ffffff':'#f8f9ff';
+  st.ctx.fillStyle=bg;st.ctx.fillRect(0,0,canvas.width,canvas.height);
+
+  function getPos(e){
+    var r=canvas.getBoundingClientRect();
+    if(e.touches)return{x:e.touches[0].clientX-r.left,y:e.touches[0].clientY-r.top};
+    return{x:e.clientX-r.left,y:e.clientY-r.top};
+  }
+  canvas.onmousedown=canvas.ontouchstart=function(e){
+    e.preventDefault();st.drawing=true;
+    var pos=getPos(e);st.last=pos;
+    if(st.tool==='text'){
+      var txt=prompt('Enter text:','Hello');
+      if(txt){st.ctx.font='bold 18px DM Sans';st.ctx.fillStyle=st.color;st.ctx.fillText(txt,pos.x,pos.y);}
+      st.drawing=false;return;
+    }
+    if(st.tool!=='pen'&&st.tool!=='erase'){st.sx=pos.x;st.sy=pos.y;st.snap=st.ctx.getImageData(0,0,canvas.width,canvas.height);}
+  };
+  canvas.onmousemove=canvas.ontouchmove=function(e){
+    if(!st.drawing)return;e.preventDefault();
+    var pos=getPos(e);var ctx=st.ctx;
+    if(st.tool==='pen'||st.tool==='erase'){
+      ctx.beginPath();ctx.moveTo(st.last.x,st.last.y);ctx.lineTo(pos.x,pos.y);
+      ctx.strokeStyle=st.tool==='erase'?(cid==='wbmain'?'#ffffff':'#f8f9ff'):st.color;
+      ctx.lineWidth=st.tool==='erase'?st.size*4:st.size;
+      ctx.lineCap='round';ctx.lineJoin='round';ctx.stroke();st.last=pos;
+    } else {
+      ctx.putImageData(st.snap,0,0);
+      ctx.beginPath();ctx.strokeStyle=st.color;ctx.lineWidth=st.size;ctx.lineCap='round';
+      if(st.tool==='line'){ctx.moveTo(st.sx,st.sy);ctx.lineTo(pos.x,pos.y);ctx.stroke();}
+      else if(st.tool==='rect'){ctx.strokeRect(st.sx,st.sy,pos.x-st.sx,pos.y-st.sy);}
+      else if(st.tool==='circle'){
+        var rx=Math.abs(pos.x-st.sx)/2,ry=Math.abs(pos.y-st.sy)/2;
+        ctx.ellipse(st.sx+(pos.x-st.sx)/2,st.sy+(pos.y-st.sy)/2,rx,ry,0,0,Math.PI*2);ctx.stroke();
+      }
+    }
+  };
+  canvas.onmouseup=canvas.ontouchend=function(){st.drawing=false;};
+  canvas.onmouseleave=function(){st.drawing=false;};
+}
+function setWT(t,el){WB.tool=t;document.querySelectorAll('#mp-board .wb-tool').forEach(function(b){b.classList.remove('on');});if(el)el.classList.add('on');}
+function setWC(c,el){WB.color=c;document.querySelectorAll('#mp-board .wbcol').forEach(function(b){b.classList.remove('on');});if(el)el.classList.add('on');}
+function setWBT(t,el){wbf.tool=t;document.querySelectorAll('#pg-wb .wbt').forEach(function(b){b.classList.remove('on');});if(el)el.classList.add('on');}
+function setWBC(c,el){wbf.color=c;document.querySelectorAll('#pg-wb .wbcol').forEach(function(b){b.style.border='2px solid transparent';});if(el)el.style.border='2px solid var(--acc)';}
+function clearWb(cid){
+  var st=cid==='wbc'?WB:wbf;if(!st.ctx)return;
+  var bg=cid==='wbmain'?'#ffffff':'#f8f9ff';
+  st.ctx.fillStyle=bg;st.ctx.fillRect(0,0,st.canvas.width,st.canvas.height);
+  toast('Whiteboard cleared 🗑️');
+}
+function dlWb(){
+  if(!wbf.canvas)return;
+  var a=document.createElement('a');a.download='whiteboard.png';a.href=wbf.canvas.toDataURL('image/png');a.click();
+  toast('Downloaded! 💾');
+}
+function openWb(){showPg('pg-wb');setTimeout(function(){initWB('wbmain',wbf);},80);}
+function closeWb(){me?showPg('pg-lobby'):showPg('pg-auth');}
+
+/* ── FLOAT ANIMATION ── */
+var s=document.createElement('style');
+s.textContent='@keyframes floatUp{0%{transform:translateX(-50%) translateY(0);opacity:1;}100%{transform:translateX(-50%) translateY(-120px);opacity:0;}}';
+document.head.appendChild(s);
+
+/* ── INIT ── */
+if(me){initLobby();}
+</script>
+</body>
+</html>
